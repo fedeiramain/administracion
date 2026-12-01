@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#121826" />
+<title>Gestión · Consulta</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23121826%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2234%22%20width%3D%2210%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%231f5eff%22/%3E%3Crect%20x%3D%2227%22%20y%3D%2224%22%20width%3D%2210%22%20height%3D%2228%22%20rx%3D%222%22%20fill%3D%22%234c8dff%22/%3E%3Crect%20x%3D%2242%22%20y%3D%2212%22%20width%3D%2210%22%20height%3D%2240%22%20rx%3D%222%22%20fill%3D%22%230f9d58%22/%3E%3C/svg%3E" />
+<style>
+  :root{--bg:#f4f5f7;--card:#fff;--tx:#1d2330;--mut:#6b7280;--bd:#e3e6eb;--ok:#0f9d58;--bad:#d93025;--warn:#b26a00}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx);font-size:15px;-webkit-text-size-adjust:100%}
+  header{position:sticky;top:0;z-index:5;background:#121826;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 8px}
+  .top{display:flex;align-items:center;gap:10px}
+  .top h1{font-size:16px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top select,.top button{background:#2a3347;color:#fff;border:0;border-radius:8px;padding:6px 8px;font-size:14px}
+  .meses{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+  .meses::-webkit-scrollbar{display:none}
+  .meses button{flex:none;background:#2a3347;color:#c9cfdb;border:0;border-radius:16px;padding:6px 12px;font-size:14px}
+  .meses button.on{background:#fff;color:#121826;font-weight:700}
+  main{padding:12px;max-width:640px;margin:0 auto;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  .sec{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px;margin:16px 4px 8px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .kpi{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}
+  .kpi.full{grid-column:1/-1}
+  .kpi .l{font-size:12px;color:var(--mut)}
+  .kpi .v{font-size:20px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+  .kpi .s{font-size:12px;color:var(--mut);margin-top:4px;line-height:1.35}
+  .kpi.main{border:2px solid var(--tx)} .kpi.main .l{font-weight:700;color:var(--tx)} .kpi.main .v{font-size:24px;font-weight:800}
+  .pos{color:var(--ok)} .neg{color:var(--bad)} .warn{color:var(--warn)}
+  details{background:var(--card);border:1px solid var(--bd);border-radius:12px;margin-top:8px;overflow:hidden}
+  summary{list-style:none;padding:12px 14px;display:flex;justify-content:space-between;gap:8px;font-weight:600;cursor:pointer}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"›";color:var(--mut);transform:rotate(90deg);transition:.2s}
+  details[open] summary::after{transform:rotate(-90deg)}
+  summary .t{flex:1} summary .a{font-variant-numeric:tabular-nums}
+  .it{display:flex;justify-content:space-between;gap:10px;padding:9px 14px;border-top:1px solid var(--bd);font-size:14px}
+  .it .d{flex:1;min-width:0} .it .d div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .it .m{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .sub{font-size:12px;color:var(--mut)}
+  .grp{background:#f3f5f9;font-weight:600}
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:#eef1f6;color:var(--mut)}
+  .tag.ok{background:#e6f4ea;color:var(--ok)} .tag.no{background:#fdecea;color:var(--bad)}
+  .chk{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px 12px}
+  .chk div{border:1px solid var(--bd);border-radius:10px;padding:8px 10px;font-size:13px}
+  .msg{text-align:center;color:var(--mut);padding:40px 10px}
+  .foot{text-align:center;font-size:12px;color:var(--mut);margin-top:18px}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1 id="emp">Cargando…</h1><select id="anio"></select><button id="act" aria-label="Actualizar">↻</button></div>
+  <div class="meses" id="meses"></div>
+</header>
+<main id="app"><div class="msg">Cargando datos…</div></main>
+<script>
+/* ===== Configuración: dirección del Worker (se puede cambiar con ?api=...) ===== */
+const API = new URLSearchParams(location.search).get("api") || "https://administracion.fedetrade.workers.dev";
+const CACHE = "gestion-visor-cache";
+
+/* ===== Utilidades (mismas reglas que la app) ===== */
+const MESES = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+const RET = ["iva","suss","iibb","gcia","tem"];
+const DEF_CHECK = ["Sueldos netos","F931","SEOC","Salud Pública"];
+const n = v => Number(v) || 0, r2 = v => Math.round((Number(v)||0)*100)/100;
+const $ = v => new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS"}).format(v||0);
+const $k = v => { const a=Math.abs(v); return (v<0?"-":"")+(a>=1e6?(a/1e6).toFixed(1)+"M":a>=1e3?Math.round(a/1e3)+"k":Math.round(a)); };
+const hoy = () => new Date().toISOString().slice(0,10);
+const per = f => (f||"").slice(0,7);
+const fF = f => f ? f.slice(8,10)+"/"+f.slice(5,7) : "";
+const sum = (a,fn) => r2(a.reduce((s,x)=>s+n(fn(x)),0));
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const nomPer = p => MESES[+p.slice(5,7)-1]+" "+p.slice(0,4);
+const perVenta = v => per(v.fecha);
+const perEgreso = e => per(e.vencimiento) || e.periodo || per(e.fecha);
+const pctCred = c => n(c.idcCred ?? c.idc), pctDeb = c => n(c.idcDeb ?? c.idc);
+const baseDe = c => n(c.saldoInicial ?? c.saldo);
+const enRes = e => e.enResultado !== false;
+const mesAnterior = p => { const [y,m]=p.split("-").map(Number); return m===1?`${y-1}-12`:`${y}-${String(m-1).padStart(2,"0")}`; };
+const tipoCorto = t => String(t||"").replace(/^\d+\s*-\s*/,"").replace("Factura de Crédito electrónica MiPyMEs (FCE)","FCE");
+
+let db = null, sel = { anio: String(new Date().getFullYear()), mes: hoy().slice(5,7) };
+
+function liqVenta(v){
+  const totRet = sum(RET, k => (v.ret||{})[k]);
+  const bruto = r2(n(v.total)-totRet);
+  const c = db.cuentas.find(x=>x.id===v.cuentaId), banco = c && c.tipo==="banco";
+  const sircreb = banco && !v.sinSircreb ? r2(bruto*n(c.sircreb)/100) : 0;
+  const idc = banco ? r2(bruto*pctCred(c)/100) : 0;
+  return { totRet, sircreb, idc, neto: r2(bruto-sircreb-idc) };
+}
+function liqEgreso(e){
+  const c = db.cuentas.find(x=>x.id===e.cuentaId);
+  const idc = c && c.tipo==="banco" ? r2(n(e.total)*pctDeb(c)/100) : 0;
+  return { idc, debito: r2(n(e.total)+idc) };
+}
+function liqTransf(t){
+  const o = db.cuentas.find(c=>c.id===t.origen), d = db.cuentas.find(c=>c.id===t.destino);
+  const iO = t.conImp && o?.tipo==="banco" ? r2(n(t.importe)*pctDeb(o)/100) : 0;
+  const iD = t.conImp && d?.tipo==="banco" ? r2(n(t.importe)*pctCred(d)/100) : 0;
+  return { sale: r2(n(t.importe)+iO), entra: r2(n(t.importe)-iD) };
+}
+function saldo(c){
+  const tr = db.transferencias||[];
+  return r2(baseDe(c)
+    + sum(db.ventas.filter(v=>v.cobrada&&v.cuentaId===c.id), v=>liqVenta(v).neto)
+    - sum(db.egresos.filter(e=>e.pagado&&e.cuentaId===c.id), e=>liqEgreso(e).debito)
+    + sum(tr.filter(t=>t.destino===c.id), t=>liqTransf(t).entra)
+    - sum(tr.filter(t=>t.origen===c.id), t=>liqTransf(t).sale));
+}
+const enSel = p => sel.mes==="todo" ? (p||"").startsWith(sel.anio) : p===`${sel.anio}-${sel.mes}`;
+
+/* ===== Render ===== */
+const kpi = (l,v,s="",cls="",vcls="") => `<div class="kpi ${cls}"><div class="l">${l}</div><div class="v ${vcls}">${v}</div>${s?`<div class="s">${s}</div>`:""}</div>`;
+
+function render(){
+  const cfg = Object.assign({ empresa:"Gestión", alicIIBB:0, alicTEM:0, saf:{} }, db.config.find(c=>c.id==="main")||{});
+  document.getElementById("emp").textContent = cfg.empresa;
+  document.title = cfg.empresa + " · Consulta";
+  const nomSel = sel.mes==="todo" ? `año ${sel.anio}` : nomPer(`${sel.anio}-${sel.mes}`);
+  const mesIni = sel.mes==="todo" ? `${sel.anio}-01` : `${sel.anio}-${sel.mes}`;
+  const cli = id => db.clientes.find(c=>c.id===id)?.nombre || "";
+  const cta = id => db.cuentas.find(c=>c.id===id)?.nombre || "sin cuenta";
+
+  // Mes elegido (cada mes arranca de cero)
+  const vMes = db.ventas.filter(v=>enSel(perVenta(v)));
+  const eMes = db.egresos.filter(e=>enSel(perEgreso(e)));
+  const pendV = vMes.filter(v=>!v.cobrada), pendE = eMes.filter(e=>!e.pagado);
+  const atrasE = db.egresos.filter(e=>perEgreso(e)<mesIni && !e.pagado);
+  const ingP = sum(vMes, v=>liqVenta(v).neto), egrP = sum(eMes, e=>liqEgreso(e).debito);
+  const realizado = r2(sum(vMes.filter(v=>v.cobrada), v=>liqVenta(v).neto) - sum(eMes.filter(e=>e.pagado), e=>liqEgreso(e).debito));
+  const vRes = vMes.filter(v=>v.clase!=="otro"||v.enResultado), eRes = eMes.filter(enRes);
+  const fact = sum(vRes, v=>v.total), ret = sum(vRes, v=>liqVenta(v).totRet), sirc = sum(vRes, v=>liqVenta(v).sircreb), idcV = sum(vRes, v=>liqVenta(v).idc);
+  const egr = sum(eRes, e=>liqEgreso(e).debito);
+  const resultado = r2(fact-ret-sirc-idcV-egr), proyectado = r2(ingP-egrP);
+
+  let h = `<div class="sec">${esc(nomSel)}</div><div class="grid">`;
+  h += kpi("Resultado", $(resultado), `Ingresos ${$k(fact)} − ret. ${$k(ret)} − SIRCREB ${$k(sirc)} − imp. créd. ${$k(idcV)} − egresos ${$k(egr)}`, "full", resultado<0?"neg":"pos");
+  h += kpi("Proyectado", $(proyectado), `Ingresos ${$k(ingP)} − egresos ${$k(egrP)} · realizado ${$k(realizado)}`, "full", proyectado<0?"neg":"");
+  h += kpi("A cobrar", $(sum(pendV, v=>liqVenta(v).neto)), `${pendV.length} de ${vMes.length} sin cobrar`, "", "pos");
+  h += kpi("A pagar", $(sum(pendE, e=>liqEgreso(e).debito)), `${pendE.length} de ${eMes.length} sin pagar` +
+    (atrasE.length ? `<br><b class="neg">+ ${$(sum(atrasE, e=>liqEgreso(e).debito))} atrasado (${atrasE.length})</b>` : ""), "", "neg");
+  h += `</div>`;
+
+  // Saldos globales
+  const total = sum(db.cuentas, saldo);
+  h += `<div class="sec">Saldos a hoy</div><div class="grid">`;
+  h += kpi("Existencias", $(total), `suma de ${db.cuentas.length} cuentas`, "full main", total<0?"neg":"");
+  db.cuentas.forEach(c => { const s = saldo(c); h += kpi(esc(c.nombre), $(s), c.tipo, "", s<0?"neg":""); });
+  h += `</div>`;
+
+  // Ingresos del mes
+  h += `<div class="sec">Detalle</div>`;
+  const vOrd = [...vMes].sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||""));
+  h += `<details><summary><span class="t">Ingresos (${vMes.length})</span><span class="a pos">${$(ingP)}</span></summary>` +
+    (vOrd.map(v => { const l = liqVenta(v);
+      const tit = v.clase==="otro" ? esc(v.concepto) + (v.detalle?" · "+esc(v.detalle):"") : esc(cli(v.clienteId)||"—");
+      const subt = v.clase==="otro" ? "Otro ingreso" : `${esc(tipoCorto(v.tipo))} ${esc(v.numero||"")}`;
+      return `<div class="it"><div class="d"><div>${tit}</div><div class="sub">${fF(v.fecha)} · ${subt}</div></div>
+        <div class="m">${$(l.neto)}<div>${v.cobrada?`<span class="tag ok">cobrada ${fF(v.fechaCobro)}</span>`:`<span class="tag no">pendiente</span>`}</div></div></div>`; }).join("") || `<div class="it sub">Sin ingresos en el período.</div>`) + `</details>`;
+
+  // Egresos por rubro
+  const RUB = [["compra","Facturas de compra"],["previsional","Previsional"],["impuesto","Impuestos"],["otro","Otros gastos"]];
+  h += `<details><summary><span class="t">Egresos (${eMes.length})</span><span class="a neg">${$(egrP)}</span></summary>`;
+  RUB.forEach(([k,lab]) => {
+    const it = eMes.filter(e=>e.categoria===k).sort((a,b)=>String(a.subtipo||"").localeCompare(String(b.subtipo||""),"es"));
+    if (!it.length) return;
+    h += `<div class="it grp"><div class="d">${lab} (${it.length})</div><div class="m">${$(sum(it, e=>liqEgreso(e).debito))}</div></div>`;
+    h += it.map(e => {
+      const det = e.categoria==="compra" ? esc(e.proveedor||"") : esc(e.concepto||"") + (e.periodo?` (${e.periodo})`:"");
+      const venc = e.vencimiento ? `vence ${fF(e.vencimiento)}` : "";
+      return `<div class="it"><div class="d"><div>${esc(e.subtipo||k)}${!enRes(e)?' <span class="tag">no suma al resultado</span>':""}</div><div class="sub">${[det,venc].filter(Boolean).join(" · ")}</div></div>
+        <div class="m">${$(liqEgreso(e).debito)}<div>${e.pagado?`<span class="tag ok">pagado ${fF(e.fechaPago)}</span>`:`<span class="tag no">pendiente</span>`}</div></div></div>`; }).join("");
+  });
+  if (!eMes.length) h += `<div class="it sub">Sin egresos en el período.</div>`;
+  h += `</details>`;
+
+  if (atrasE.length) {
+    h += `<details><summary><span class="t">Atrasados sin pagar (${atrasE.length})</span><span class="a neg">${$(sum(atrasE, e=>liqEgreso(e).debito))}</span></summary>` +
+      atrasE.map(e => `<div class="it"><div class="d"><div>${esc(e.subtipo||e.categoria)}</div><div class="sub">${esc(e.proveedor||e.concepto||"")} · ${nomPer(perEgreso(e))}</div></div><div class="m">${$(liqEgreso(e).debito)}</div></div>`).join("") + `</details>`;
+  }
+
+  if (sel.mes !== "todo") {
+    // Checklist previsional (mes vencido)
+    const pc = mesAnterior(`${sel.anio}-${sel.mes}`);
+    const items = (cfg.checklist && cfg.checklist.length) ? cfg.checklist : DEF_CHECK;
+    const prev = db.egresos.filter(e=>e.categoria==="previsional" && e.periodo===pc);
+    const ok = items.filter(k=>prev.some(e=>e.subtipo===k)).length;
+    h += `<details><summary><span class="t">Checklist previsional · ${nomPer(pc)}</span><span class="a ${ok===items.length?"pos":"warn"}">${ok}/${items.length}</span></summary><div class="chk">` +
+      items.map(k => { const l = prev.filter(e=>e.subtipo===k);
+        return l.length ? `<div><b class="pos">✔</b> ${esc(k)}<div class="sub">${$(sum(l,e=>e.total))} · ${l.every(e=>e.pagado)?"pagado":"pendiente"}</div></div>`
+                        : `<div><b class="neg">✗</b> ${esc(k)}<div class="sub">falta cargar</div></div>`; }).join("") + `</div></details>`;
+
+    // Impuestos del período (mismo cálculo que la app)
+    const p = `${sel.anio}-${sel.mes}`, saf = (cfg.saf||{})[p] || {};
+    const ventas = db.ventas.filter(v=>per(v.fecha)===p);
+    const cobradas = db.ventas.filter(v=>v.cobrada && per(v.fechaCobro)===p);
+    const compras = db.egresos.filter(e=>e.categoria==="compra" && per(e.fecha)===p);
+    const conRet = (cfg.criterioRet||"cobro")==="factura" ? ventas : cobradas;
+    const rr = k => sum(conRet, v=>(v.ret||{})[k]);
+    const iva = r2(sum(ventas,v=>v.iva) - sum(compras,e=>e.iva) - rr("iva") - sum(compras,e=>e.percIva) - n(saf.iva));
+    const base = sum(ventas, v=>v.neto);
+    const iibb = r2(base*n(cfg.alicIIBB)/100 - rr("iibb") - sum(conRet,v=>liqVenta(v).sircreb) - sum(compras,e=>e.percIibb) - n(saf.iibb));
+    const tem = r2(base*n(cfg.alicTEM)/100 - rr("tem") - n(saf.tem));
+    const reg = s => db.egresos.find(e=>e.categoria==="impuesto" && e.subtipo===s && e.periodo===p && e.auto);
+    const fila = (s,v) => { const e = reg(s);
+      return `<div class="it"><div class="d"><div>${s}</div><div class="sub">${e ? `registrado ${$(e.total)}${e.vencimiento?` · vence ${fF(e.vencimiento)}`:""} · ${e.pagado?"pagado":"pendiente"}` : "sin registrar"}</div></div>
+        <div class="m ${v>0?"neg":"pos"}">${v>0?"A pagar":"A favor"}<div>${$(Math.abs(v))}</div></div></div>`; };
+    h += `<details><summary><span class="t">Impuestos DDJJ ${nomPer(p)}</span><span class="a neg">${$(Math.max(iva,0)+Math.max(iibb,0)+Math.max(tem,0))}</span></summary>${fila("IVA",iva)}${fila("IIBB",iibb)}${n(cfg.alicTEM)||tem?fila("TEM",tem):""}</details>`;
+  }
+
+  h += `<div class="foot">Solo consulta · datos de ${esc(API.replace(/^https?:\/\//,""))}<br>Actualizado ${new Date().toLocaleString("es-AR")}</div>`;
+  document.getElementById("app").innerHTML = h;
+  barra();
+}
+
+function barra(){
+  const anios = [...new Set([sel.anio, ...db.ventas.map(v=>perVenta(v).slice(0,4)), ...db.egresos.map(e=>perEgreso(e).slice(0,4))])].filter(a=>/^\d{4}$/.test(a)).sort().reverse();
+  const sa = document.getElementById("anio");
+  sa.innerHTML = anios.map(a=>`<option ${a===sel.anio?"selected":""}>${a}</option>`).join("");
+  const m = document.getElementById("meses");
+  m.innerHTML = MESES.map((x,i)=>{ const mm=String(i+1).padStart(2,"0"); return `<button data-m="${mm}" class="${sel.mes===mm?"on":""}">${x}</button>`; }).join("") +
+    `<button data-m="todo" class="${sel.mes==="todo"?"on":""}">Año</button>`;
+  const on = m.querySelector(".on"); if (on) on.scrollIntoView({ inline:"center", block:"nearest" });
+}
+document.getElementById("meses").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { sel.mes = b.dataset.m; render(); } });
+document.getElementById("anio").addEventListener("change", e => { sel.anio = e.target.value; render(); });
+document.getElementById("act").addEventListener("click", () => cargar(true));
+
+function normalizar(d){ ["config","cuentas","clientes","ventas","egresos","transferencias"].forEach(k => d[k] = d[k] || []); return d; }
+async function cargar(forzar){
+  if (!forzar) { try { const c = JSON.parse(localStorage.getItem(CACHE)); if (c) { db = normalizar(c); render(); } } catch {} }
+  try {
+    const r = await fetch(API + "/api/all", { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    db = normalizar(await r.json());
+    try { localStorage.setItem(CACHE, JSON.stringify(db)); } catch {}
+    render();
+  } catch (e) {
+    if (!db) document.getElementById("app").innerHTML = `<div class="msg">No se pudieron leer los datos.<br><small>${esc(e.message)}</small></div>`;
+  }
+}
+cargar(false);
+</script>
+</body>
+</html>
