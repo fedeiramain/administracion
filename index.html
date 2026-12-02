@@ -45,6 +45,15 @@
   .chk div{border:1px solid var(--bd);border-radius:10px;padding:8px 10px;font-size:13px}
   .msg{text-align:center;color:var(--mut);padding:40px 10px}
   .foot{text-align:center;font-size:12px;color:var(--mut);margin-top:18px}
+  .chart{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}
+  .chart svg{width:100%;height:auto;display:block}
+  .chart .ley{display:flex;gap:14px;font-size:12px;color:var(--mut);margin-bottom:6px}
+  .chart .ley i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .chart .val{font-size:13px;margin-top:6px;min-height:18px}
+  .tbl{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+  .tbl th,.tbl td{padding:6px 8px;border-top:1px solid var(--bd);text-align:right;white-space:nowrap}
+  .tbl th:first-child,.tbl td:first-child{text-align:left}
+  .tbl tr.on td{font-weight:700;background:#f3f5f9}
 </style>
 </head>
 <body>
@@ -137,10 +146,17 @@ function render(){
   let h = `<div class="sec">${esc(nomSel)}</div><div class="grid">`;
   h += kpi("Resultado", $(resultado), `Ingresos ${$k(fact)} − ret. ${$k(ret)} − SIRCREB ${$k(sirc)} − imp. créd. ${$k(idcV)} − egresos ${$k(egr)}`, "full", resultado<0?"neg":"pos");
   h += kpi("Proyectado", $(proyectado), `Ingresos ${$k(ingP)} − egresos ${$k(egrP)} · realizado ${$k(realizado)}`, "full", proyectado<0?"neg":"");
+  const fMes = vMes.filter(v=>v.clase!=="otro");
+  h += kpi("Facturación bruta", $(sum(fMes, v=>v.total)), `${fMes.length} comprobantes · IVA ${$k(sum(fMes, v=>v.iva))}`);
+  h += kpi("Neto a percibir", $(ingP), `ret. ${$k(sum(vMes, v=>liqVenta(v).totRet))} · banco ${$k(sum(vMes, v=>liqVenta(v).sircreb+liqVenta(v).idc))}` +
+    (vMes.some(v=>v.clase==="otro") ? ` · incluye otros ingresos ${$k(sum(vMes.filter(v=>v.clase==="otro"), v=>liqVenta(v).neto))}` : ""), "", "pos");
   h += kpi("A cobrar", $(sum(pendV, v=>liqVenta(v).neto)), `${pendV.length} de ${vMes.length} sin cobrar`, "", "pos");
   h += kpi("A pagar", $(sum(pendE, e=>liqEgreso(e).debito)), `${pendE.length} de ${eMes.length} sin pagar` +
     (atrasE.length ? `<br><b class="neg">+ ${$(sum(atrasE, e=>liqEgreso(e).debito))} atrasado (${atrasE.length})</b>` : ""), "", "neg");
   h += `</div>`;
+
+  // Gráfico anual: ingresos (neto a percibir) y egresos por mes
+  h += `<div class="sec">Ingresos y egresos ${sel.anio}</div>` + grafico();
 
   // Saldos globales
   const total = sum(db.cuentas, saldo);
@@ -153,17 +169,20 @@ function render(){
   h += `<div class="sec">Detalle</div>`;
   const vOrd = [...vMes].sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||""));
   h += `<details><summary><span class="t">Ingresos (${vMes.length})</span><span class="a pos">${$(ingP)}</span></summary>` +
+    `<div class="it grp"><div class="d">Facturación bruta</div><div class="m">${$(sum(fMes, v=>v.total))}</div></div>` +
+    `<div class="it grp"><div class="d">Neto a percibir</div><div class="m">${$(ingP)}</div></div>` +
     (vOrd.map(v => { const l = liqVenta(v);
       const tit = v.clase==="otro" ? esc(v.concepto) + (v.detalle?" · "+esc(v.detalle):"") : esc(cli(v.clienteId)||"—");
       const subt = v.clase==="otro" ? "Otro ingreso" : `${esc(tipoCorto(v.tipo))} ${esc(v.numero||"")}`;
       return `<div class="it"><div class="d"><div>${tit}</div><div class="sub">${fF(v.fecha)} · ${subt}</div></div>
-        <div class="m">${$(l.neto)}<div>${v.cobrada?`<span class="tag ok">cobrada ${fF(v.fechaCobro)}</span>`:`<span class="tag no">pendiente</span>`}</div></div></div>`; }).join("") || `<div class="it sub">Sin ingresos en el período.</div>`) + `</details>`;
+        <div class="m">${$(l.neto)}<div class="sub">bruto ${$(v.total)}</div><div>${v.cobrada?`<span class="tag ok">cobrada ${fF(v.fechaCobro)}</span>`:`<span class="tag no">pendiente</span>`}</div></div></div>`; }).join("") || `<div class="it sub">Sin ingresos en el período.</div>`) + `</details>`;
 
   // Egresos por rubro
-  const RUB = [["compra","Facturas de compra"],["previsional","Previsional"],["impuesto","Impuestos"],["otro","Otros gastos"]];
+  const RUB = [["compra","Facturas de compra"],["previsional","Previsional"],["impuesto","Impuestos"],["otro","Otros gastos"],["retiro","Retiros"]];
+  const rubroDe = e => /retiro/i.test(String(e.subtipo||"")) ? "retiro" : e.categoria;
   h += `<details><summary><span class="t">Egresos (${eMes.length})</span><span class="a neg">${$(egrP)}</span></summary>`;
   RUB.forEach(([k,lab]) => {
-    const it = eMes.filter(e=>e.categoria===k).sort((a,b)=>String(a.subtipo||"").localeCompare(String(b.subtipo||""),"es"));
+    const it = eMes.filter(e=>rubroDe(e)===k).sort((a,b)=>String(a.subtipo||"").localeCompare(String(b.subtipo||""),"es"));
     if (!it.length) return;
     h += `<div class="it grp"><div class="d">${lab} (${it.length})</div><div class="m">${$(sum(it, e=>liqEgreso(e).debito))}</div></div>`;
     h += it.map(e => {
@@ -213,6 +232,41 @@ function render(){
   document.getElementById("app").innerHTML = h;
   barra();
 }
+
+function grafico(){
+  const meses = MESES.map((m,i) => {
+    const p = `${sel.anio}-${String(i+1).padStart(2,"0")}`;
+    const vs = db.ventas.filter(v=>perVenta(v)===p), es = db.egresos.filter(e=>perEgreso(e)===p);
+    return { m, mm: String(i+1).padStart(2,"0"), bruto: sum(vs.filter(v=>v.clase!=="otro"), v=>v.total),
+      ing: sum(vs, v=>liqVenta(v).neto), egr: sum(es, e=>liqEgreso(e).debito) };
+  });
+  const max = Math.max(1, ...meses.map(x=>Math.max(x.ing, x.egr)));
+  // escala "redonda" para la grilla
+  const paso = Math.pow(10, Math.floor(Math.log10(max/3))); const tope = Math.ceil(max/(paso*3))*paso*3;
+  const W=360, H=190, L=34, B=20, T=8, aw=W-L-4, ah=H-B-T, gw=aw/12, bw=Math.min(11,(gw-6)/2);
+  const y = v => T + ah - (v/tope)*ah;
+  const barra = (x, v, col) => { if (v<=0) return ""; const h = Math.max(1, (v/tope)*ah), r = Math.min(4, h, bw/2), yt = T+ah-h;
+    return `<path d="M${x},${T+ah} V${yt+r} Q${x},${yt} ${x+r},${yt} H${x+bw-r} Q${x+bw},${yt} ${x+bw},${yt+r} V${T+ah} Z" fill="${col}"/>`; };
+  let g = "";
+  for (let k=0;k<=3;k++){ const v=tope*k/3, yy=y(v);
+    g += `<line x1="${L}" x2="${W-4}" y1="${yy}" y2="${yy}" stroke="#e3e6eb" stroke-width="1"/><text x="${L-4}" y="${yy+3}" font-size="9" text-anchor="end" fill="#6b7280">${$k(v)}</text>`; }
+  meses.forEach((x,i) => {
+    const gx = L + i*gw, on = sel.mes===x.mm;
+    if (on) g += `<rect x="${gx+1}" y="${T}" width="${gw-2}" height="${ah}" rx="4" fill="#eef1f6"/>`;
+    const x0 = gx + (gw - (bw*2+2))/2;
+    g += barra(x0, x.ing, "#257de0") + barra(x0+bw+2, x.egr, "#f47230");
+    g += `<text x="${gx+gw/2}" y="${H-6}" font-size="9" text-anchor="middle" fill="${on?"#1d2330":"#6b7280"}" font-weight="${on?700:400}">${x.m}</text>`;
+    g += `<rect x="${gx}" y="0" width="${gw}" height="${H}" fill="transparent" data-m="${x.mm}" style="cursor:pointer"><title>${x.m}: ingresos ${$(x.ing)} · egresos ${$(x.egr)}</title></rect>`;
+  });
+  const act = meses.find(x=>x.mm===sel.mes);
+  const val = act ? `<b>${act.m}:</b> ingresos <b>${$(act.ing)}</b> · egresos <b>${$(act.egr)}</b> · bruto ${$(act.bruto)}` : "Tocá un mes para ver sus valores.";
+  const tabla = `<details style="margin-top:8px"><summary><span class="t">Ver tabla</span></summary><table class="tbl"><tr><th>Mes</th><th>Bruto</th><th>Ingresos</th><th>Egresos</th><th>Dif.</th></tr>` +
+    meses.map(x=>`<tr class="${sel.mes===x.mm?"on":""}"><td>${x.m}</td><td>${$k(x.bruto)}</td><td>${$k(x.ing)}</td><td>${$k(x.egr)}</td><td class="${x.ing-x.egr<0?"neg":""}">${$k(x.ing-x.egr)}</td></tr>`).join("") +
+    `<tr><td><b>Total</b></td><td><b>${$k(sum(meses,x=>x.bruto))}</b></td><td><b>${$k(sum(meses,x=>x.ing))}</b></td><td><b>${$k(sum(meses,x=>x.egr))}</b></td><td><b>${$k(sum(meses,x=>x.ing-x.egr))}</b></td></tr></table></details>`;
+  return `<div class="chart" id="graf"><div class="ley"><span><i style="background:#257de0"></i>Ingresos (neto a percibir)</span><span><i style="background:#f47230"></i>Egresos</span></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ingresos y egresos por mes ${sel.anio}">${g}</svg><div class="val">${val}</div>${tabla}</div>`;
+}
+document.getElementById("app").addEventListener("click", e => { const r = e.target.closest("#graf rect[data-m]"); if (r) { sel.mes = r.dataset.m; render(); } });
 
 function barra(){
   const anios = [...new Set([sel.anio, ...db.ventas.map(v=>perVenta(v).slice(0,4)), ...db.egresos.map(e=>perEgreso(e).slice(0,4))])].filter(a=>/^\d{4}$/.test(a)).sort().reverse();
