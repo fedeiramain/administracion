@@ -150,8 +150,9 @@ function render(){
   const resultado = r2(fact-ret-sirc-idcV-egr), proyectado = r2(ingPr-egr);
 
   let h = `<div class="sec">${esc(nomSel)}</div><div class="grid">`;
-  h += kpi("Resultado", $(resultado), `Ingresos ${$k(fact)} − ret. ${$k(ret)} − SIRCREB ${$k(sirc)} − imp. créd. ${$k(idcV)} − egresos ${$k(egr)}`, "full", resultado<0?"neg":"pos");
-  h += kpi("Proyectado", $(proyectado), `Ingresos de ${nomPrev} ${$k(ingPr)} − egresos ${$k(egr)} · sin retiros ni préstamos · realizado ${$k(realPr)}`, "full", proyectado<0?"neg":"");
+  const resTotal = r2(ingP - egrP); // incluye préstamos, aportes y retiros
+  h += kpi("Resultado", $(resultado), `Incluyendo préstamos, aportes y retiros: <b class="${resTotal<0?"neg":""}">${$(resTotal)}</b>`, "full", resultado<0?"neg":"pos");
+  h += kpi("Proyectado", $(proyectado), "", "full", proyectado<0?"neg":"");
   const fMes = vMes.filter(v=>v.clase!=="otro");
   h += kpi("Facturación bruta", $(sum(fMes, v=>v.total)), `${fMes.length} comprobantes · IVA ${$k(sum(fMes, v=>v.iva))}`);
   h += kpi("Neto a percibir", $(ingP), `ret. ${$k(sum(vMes, v=>liqVenta(v).totRet))} · banco ${$k(sum(vMes, v=>liqVenta(v).sircreb+liqVenta(v).idc))}` +
