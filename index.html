@@ -162,7 +162,9 @@ function render(){
   const ingPr = sum(vPrev, v=>liqVenta(v).neto);
   const realPr = r2(sum(vPrev.filter(v=>v.cobrada), v=>liqVenta(v).neto) - sum(eRes.filter(e=>e.pagado), e=>liqEgreso(e).debito));
   const nomPrev = sel.mes==="todo" ? `Dic ${+sel.anio-1}–Nov ${sel.anio}` : nomPer(mesAnterior(`${sel.anio}-${sel.mes}`));
-  const resultado = r2(fact-ret-sirc-idcV-egr), proyectado = r2(ingPr-egr);
+  // El aguinaldo no se contempla en el Proyectado
+  const egrPr = sum(eRes.filter(e=>!/aguinaldo/i.test(`${e.subtipo||""} ${e.concepto||""}`)), e=>liqEgreso(e).debito);
+  const resultado = r2(fact-ret-sirc-idcV-egr), proyectado = r2(ingPr-egrPr);
 
   let h = `<div class="sec">${esc(nomSel)}</div><div class="grid">`;
   const resTotal = r2(ingP - egrP); // incluye préstamos, aportes y retiros
