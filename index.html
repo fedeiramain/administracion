@@ -54,6 +54,20 @@
   .tbl th,.tbl td{padding:6px 8px;border-top:1px solid var(--bd);text-align:right;white-space:nowrap}
   .tbl th:first-child,.tbl td:first-child{text-align:left}
   .tbl tr.on td{font-weight:700;background:#f3f5f9}
+  .cf{margin-top:4px;border:0;border-radius:14px;padding:5px 12px;font-size:13px;font-weight:600;background:#121826;color:#fff}
+  .tag.ok[data-undo]{cursor:pointer}
+  #sheet{position:fixed;inset:0;background:rgba(18,24,38,.45);display:none;align-items:flex-end;z-index:20}
+  #sheet.on{display:flex}
+  #sheet .box{background:#fff;width:100%;max-width:640px;margin:0 auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+  #sheet h3{margin:0 0 4px;font-size:17px} #sheet .sub{margin-bottom:12px}
+  #sheet label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
+  #sheet input,#sheet select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;font-size:16px;background:#fff}
+  #sheet .bt{display:flex;gap:8px;margin-top:16px}
+  #sheet .bt button{flex:1;padding:12px;border-radius:12px;border:1px solid var(--bd);font-size:15px;font-weight:600;background:#fff}
+  #sheet .bt .p{background:#121826;color:#fff;border-color:#121826}
+  #sheet .bt .x{color:var(--bad)}
+  #sheet .err{color:var(--bad);font-size:13px;margin-top:8px}
+  .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#121826;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:30}
 </style>
 </head>
 <body>
@@ -62,6 +76,7 @@
   <div class="meses" id="meses"></div>
 </header>
 <main id="app"><div class="msg">Cargando datos…</div></main>
+<div id="sheet"><div class="box" id="sheetBox"></div></div>
 <script>
 /* ===== Configuración: dirección del Worker (se puede cambiar con ?api=...) ===== */
 const API = new URLSearchParams(location.search).get("api") || "https://administracion.fedetrade.workers.dev";
@@ -182,7 +197,7 @@ function render(){
       const tit = v.clase==="otro" ? esc(v.concepto) + (v.detalle?" · "+esc(v.detalle):"") : esc(cli(v.clienteId)||"—");
       const subt = v.clase==="otro" ? "Otro ingreso" : `${esc(tipoCorto(v.tipo))} ${esc(v.numero||"")}`;
       return `<div class="it"><div class="d"><div>${tit}</div><div class="sub">${fF(v.fecha)} · ${subt}</div></div>
-        <div class="m">${$(l.neto)}<div class="sub">bruto ${$(v.total)}</div><div>${v.cobrada?`<span class="tag ok">cobrada ${fF(v.fechaCobro)}</span>`:`<span class="tag no">pendiente</span>`}</div></div></div>`; }).join("") || `<div class="it sub">Sin ingresos en el período.</div>`) + `</details>`;
+        <div class="m">${$(l.neto)}<div class="sub">bruto ${$(v.total)}</div><div>${v.cobrada?`<span class="tag ok" data-undo="ventas" data-id="${esc(v.id)}">cobrada ${fF(v.fechaCobro)} ✎</span>`:`<button class="cf" data-col="ventas" data-id="${esc(v.id)}">Cobrar</button>`}</div></div></div>`; }).join("") || `<div class="it sub">Sin ingresos en el período.</div>`) + `</details>`;
 
   // Egresos por rubro
   const RUB = [["compra","Facturas de compra"],["previsional","Previsional"],["impuesto","Impuestos"],["otro","Otros gastos"],["retiro","Retiros"]];
@@ -196,14 +211,14 @@ function render(){
       const det = e.categoria==="compra" ? esc(e.proveedor||"") : esc(e.concepto||"") + (e.periodo?` (${e.periodo})`:"");
       const venc = e.vencimiento ? `vence ${fF(e.vencimiento)}` : "";
       return `<div class="it"><div class="d"><div>${esc(e.subtipo||k)}${!enRes(e)?' <span class="tag">no suma al resultado</span>':""}</div><div class="sub">${[det,venc].filter(Boolean).join(" · ")}</div></div>
-        <div class="m">${$(liqEgreso(e).debito)}<div>${e.pagado?`<span class="tag ok">pagado ${fF(e.fechaPago)}</span>`:`<span class="tag no">pendiente</span>`}</div></div></div>`; }).join("");
+        <div class="m">${$(liqEgreso(e).debito)}<div>${e.pagado?`<span class="tag ok" data-undo="egresos" data-id="${esc(e.id)}">pagado ${fF(e.fechaPago)} ✎</span>`:`<button class="cf" data-col="egresos" data-id="${esc(e.id)}">Pagar</button>`}</div></div></div>`; }).join("");
   });
   if (!eMes.length) h += `<div class="it sub">Sin egresos en el período.</div>`;
   h += `</details>`;
 
   if (atrasE.length) {
     h += `<details><summary><span class="t">Atrasados sin pagar (${atrasE.length})</span><span class="a neg">${$(sum(atrasE, e=>liqEgreso(e).debito))}</span></summary>` +
-      atrasE.map(e => `<div class="it"><div class="d"><div>${esc(e.subtipo||e.categoria)}</div><div class="sub">${esc(e.proveedor||e.concepto||"")} · ${nomPer(perEgreso(e))}</div></div><div class="m">${$(liqEgreso(e).debito)}</div></div>`).join("") + `</details>`;
+      atrasE.map(e => `<div class="it"><div class="d"><div>${esc(e.subtipo||e.categoria)}</div><div class="sub">${esc(e.proveedor||e.concepto||"")} · ${nomPer(perEgreso(e))}</div></div><div class="m">${$(liqEgreso(e).debito)}<div><button class="cf" data-col="egresos" data-id="${esc(e.id)}">Pagar</button></div></div></div>`).join("") + `</details>`;
   }
 
   if (sel.mes !== "todo") {
@@ -235,7 +250,7 @@ function render(){
     h += `<details><summary><span class="t">Impuestos DDJJ ${nomPer(p)}</span><span class="a neg">${$(Math.max(iva,0)+Math.max(iibb,0)+Math.max(tem,0))}</span></summary>${fila("IVA",iva)}${fila("IIBB",iibb)}${n(cfg.alicTEM)||tem?fila("TEM",tem):""}</details>`;
   }
 
-  h += `<div class="foot">Solo consulta · datos de ${esc(API.replace(/^https?:\/\//,""))}<br>Actualizado ${new Date().toLocaleString("es-AR")}</div>`;
+  h += `<div class="foot">Consulta y confirmación de cobros/pagos · datos de ${esc(API.replace(/^https?:\/\//,""))}<br>Actualizado ${new Date().toLocaleString("es-AR")}</div>`;
   document.getElementById("app").innerHTML = h;
   barra();
 }
@@ -287,6 +302,65 @@ function barra(){
 document.getElementById("meses").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { sel.mes = b.dataset.m; render(); } });
 document.getElementById("anio").addEventListener("change", e => { sel.anio = e.target.value; render(); });
 document.getElementById("act").addEventListener("click", () => cargar(true));
+
+/* ===== Confirmar cobros / pagos ===== */
+let abierto = null; // { col, id, undo }
+const toast = (t) => { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2500); };
+function abrirSheet(col, id, undo){
+  const doc = db[col].find(x => x.id === id); if (!doc) return;
+  abierto = { col, id, undo };
+  const esV = col === "ventas";
+  const cli = id => db.clientes.find(c=>c.id===id)?.nombre || "";
+  const titulo = esV ? (doc.clase==="otro" ? doc.concepto : cli(doc.clienteId) || "Factura") : (doc.subtipo || doc.categoria);
+  const imp = esV ? liqVenta(doc).neto : liqEgreso(doc).debito;
+  const box = document.getElementById("sheetBox");
+  if (undo) {
+    box.innerHTML = `<h3>${esc(titulo)}</h3><div class="sub">${esV?"Cobrada":"Pagado"} el ${fF(esV?doc.fechaCobro:doc.fechaPago)} · ${$(imp)}</div>
+      <div>¿Volver a marcarlo como <b>pendiente</b>? El importe deja de contar en el saldo de la cuenta.</div>
+      <div class="bt"><button id="shNo">Cancelar</button><button class="x" id="shOk">Marcar pendiente</button></div><div class="err" id="shErr"></div>`;
+  } else {
+    const sug = esV ? hoy() : (doc.vencimiento && doc.vencimiento <= hoy() ? doc.vencimiento : hoy());
+    box.innerHTML = `<h3>${esV ? "Confirmar cobro" : "Confirmar pago"}</h3>
+      <div class="sub">${esc(titulo)} · <b>${$(imp)}</b>${!esV && doc.vencimiento ? ` · vence ${fF(doc.vencimiento)}` : ""}</div>
+      <label>Fecha de ${esV ? "cobro" : "pago"}</label><input type="date" id="shFecha" value="${sug}">
+      <label>Cuenta</label><select id="shCta"><option value="">— elegir —</option>${db.cuentas.map(c=>`<option value="${esc(c.id)}" ${c.id===doc.cuentaId?"selected":""}>${esc(c.nombre)}</option>`).join("")}</select>
+      <div class="bt"><button id="shNo">Cancelar</button><button class="p" id="shOk">${esV ? "Confirmar cobro" : "Confirmar pago"}</button></div><div class="err" id="shErr"></div>`;
+  }
+  document.getElementById("sheet").classList.add("on");
+  document.getElementById("shNo").onclick = cerrarSheet;
+  document.getElementById("shOk").onclick = guardarSheet;
+}
+function cerrarSheet(){ document.getElementById("sheet").classList.remove("on"); abierto = null; }
+async function guardarSheet(){
+  const { col, id, undo } = abierto, esV = col === "ventas";
+  const err = document.getElementById("shErr"), btn = document.getElementById("shOk");
+  let cambios;
+  if (undo) cambios = esV ? { cobrada: false, fechaCobro: "" } : { pagado: false, fechaPago: "" };
+  else {
+    const fecha = document.getElementById("shFecha").value, cta = document.getElementById("shCta").value;
+    if (!fecha) { err.textContent = "Elegí la fecha."; return; }
+    if (!cta) { err.textContent = "Elegí la cuenta, así se actualiza su saldo."; return; }
+    cambios = esV ? { cobrada: true, fechaCobro: fecha, cuentaId: cta } : { pagado: true, fechaPago: fecha, cuentaId: cta };
+  }
+  btn.disabled = true; btn.textContent = "Guardando…"; err.textContent = "";
+  try {
+    const r = await fetch(API + "/api/confirmar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ col, id, cambios }) });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const nuevo = await r.json();
+    db[col] = db[col].map(x => x.id === id ? nuevo : x);
+    try { localStorage.setItem(CACHE, JSON.stringify(db)); } catch {}
+    cerrarSheet(); render();
+    toast(undo ? "Marcado como pendiente" : esV ? "Cobro confirmado" : "Pago confirmado");
+  } catch (e) {
+    btn.disabled = false; btn.textContent = "Reintentar";
+    err.textContent = "No se pudo guardar (" + e.message + "). Revisá la conexión o que el Worker esté actualizado.";
+  }
+}
+document.getElementById("app").addEventListener("click", e => {
+  const b = e.target.closest("button.cf"); if (b) { e.preventDefault(); abrirSheet(b.dataset.col, b.dataset.id, false); return; }
+  const u = e.target.closest("[data-undo]"); if (u) { e.preventDefault(); abrirSheet(u.dataset.undo, u.dataset.id, true); }
+});
+document.getElementById("sheet").addEventListener("click", e => { if (e.target.id === "sheet") cerrarSheet(); });
 
 function normalizar(d){ ["config","cuentas","clientes","ventas","egresos","transferencias"].forEach(k => d[k] = d[k] || []); return d; }
 async function cargar(forzar){
