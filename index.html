@@ -186,6 +186,9 @@ function render(){
   const total = sum(db.cuentas, saldo);
   h += `<div class="sec">Saldos a hoy</div><div class="grid">`;
   h += kpi("Existencias", $(total), `suma de ${db.cuentas.length} cuentas`, "full main", total<0?"neg":"");
+  const pcT = sum(db.ventas.filter(v=>!v.cobrada), v=>liqVenta(v).neto), ppT = sum(db.egresos.filter(e=>!e.pagado), e=>liqEgreso(e).debito);
+  const exProy = r2(total + pcT - ppT);
+  h += kpi("Existencia proyectada", $(exProy), `hoy + a cobrar ${$k(pcT)} − a pagar ${$k(ppT)} (todos los meses)`, "full", exProy<0?"neg":"");
   db.cuentas.forEach(c => { const s = saldo(c); h += kpi(esc(c.nombre), $(s), c.tipo, "", s<0?"neg":""); });
   h += `</div>`;
 
