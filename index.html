@@ -131,7 +131,8 @@ function saldo(c){
     + sum(db.ventas.filter(v=>v.cobrada&&v.cuentaId===c.id), v=>liqVenta(v).neto)
     - sum(db.egresos.filter(e=>e.pagado&&e.cuentaId===c.id), e=>liqEgreso(e).debito)
     + sum(tr.filter(t=>t.destino===c.id), t=>liqTransf(t).entra)
-    - sum(tr.filter(t=>t.origen===c.id), t=>liqTransf(t).sale));
+    - sum(tr.filter(t=>t.origen===c.id), t=>liqTransf(t).sale)
+    + sum(c.ajustes||[], a=>a.importe));
 }
 const enSel = p => sel.mes==="todo" ? (p||"").startsWith(sel.anio) : p===`${sel.anio}-${sel.mes}`;
 
